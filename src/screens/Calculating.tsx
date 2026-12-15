@@ -1,14 +1,14 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CALCULATING_LINES } from '../quiz/config'
 
 const shuffle = <T,>(xs: T[]) => [...xs].sort(() => Math.random() - 0.5)
 
 export function Calculating({ onDone }: { onDone: () => void }) {
   const reduce = useReducedMotion()
-  const lines = useMemo(() => shuffle(CALCULATING_LINES), [])
+  const [lines] = useState(() => shuffle(CALCULATING_LINES))
   const [i, setI] = useState(0)
-  const duration = useMemo(() => 2500 + Math.random() * 1000, [])
+  const [duration] = useState(() => 2500 + Math.random() * 1000)
 
   useEffect(() => {
     const tick = setInterval(() => setI((n) => (n + 1) % lines.length), 520)

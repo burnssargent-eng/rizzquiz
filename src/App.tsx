@@ -2,10 +2,11 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useState } from 'react'
 import { FloatingBackground } from './components/FloatingBackground'
 import { setSoundEnabled } from './lib/sound'
+import { computeResult } from './quiz/config'
 import type { QuizResult } from './quiz/types'
 import { Calculating } from './screens/Calculating'
 import { Landing } from './screens/Landing'
-import { QuizPreview } from './screens/QuizPreview'
+import { Quiz } from './screens/Quiz'
 import { Reveal } from './screens/Reveal'
 
 type Phase = 'landing' | 'quiz' | 'calculating' | 'reveal'
@@ -46,9 +47,10 @@ export default function App() {
         >
           {phase === 'landing' && <Landing onStart={() => setPhase('quiz')} />}
           {phase === 'quiz' && (
-            <QuizPreview
-              onResult={(r) => {
-                setResult(r)
+            <Quiz
+              onExit={() => setPhase('landing')}
+              onComplete={(answers) => {
+                setResult(computeResult(answers))
                 setPhase('calculating')
               }}
             />

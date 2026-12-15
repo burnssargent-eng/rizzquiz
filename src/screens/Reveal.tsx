@@ -114,7 +114,7 @@ export function Reveal({ result, onRetake }: { result: QuizResult; onRetake: () 
         {shown}
       </motion.div>
       <p className="sr-only" aria-live="polite">
-        {landed ? `Your Rizz Score is ${score} out of 100: ${tier.label}. ${tier.subtext}` : 'Calculating your score'}
+        {landed ? `Your Rizz Score is ${score} out of 100: ${tier.label}${/[.?!]$/.test(tier.label) ? '' : '.'} ${tier.subtext}` : 'Calculating your score'}
       </p>
 
       <div className="min-h-28">
