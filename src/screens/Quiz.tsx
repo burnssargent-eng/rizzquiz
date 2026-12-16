@@ -18,6 +18,13 @@ export function Quiz({ onComplete, onExit }: { onComplete: (a: Answers) => void;
 
   const q = QUESTIONS[index]
   const total = QUESTIONS.length
+
+  /** Next/previous index that isn't skipped given these answers, or -1 / total at the ends. */
+  const step = (from: number, delta: 1 | -1, a: Answers) => {
+    let i = from + delta
+    while (i >= 0 && i < total && QUESTIONS[i].skipIf?.(a)) i += delta
+    return i
+  }
   const pct = Math.round((index / total) * 100)
 
   useEffect(() => () => clearTimeout(timer.current ?? undefined), [])
@@ -29,12 +36,14 @@ export function Quiz({ onComplete, onExit }: { onComplete: (a: Answers) => void;
 
   const goNext = (next: Answers) => {
     timer.current = null
-    if (index === total - 1) {
-      onComplete(next)
+    const target = step(index, 1, next)
+    if (target >= total) {
+      // Drop answers to questions that ended up skipped (e.g. changed 5 first dates to 0).
+      onComplete(Object.fromEntries(Object.entries(next).filter(([id]) => !QUESTIONS.find((x) => x.id === id)?.skipIf?.(next))))
       return
     }
     setDir(1)
-    setIndex((i) => i + 1)
+    setIndex(target)
   }
 
   const onAnswer = (a: Answer, advance: 'auto' | 'now') => {
@@ -50,9 +59,10 @@ export function Quiz({ onComplete, onExit }: { onComplete: (a: Answers) => void;
   const back = () => {
     clearTimeout(timer.current ?? undefined)
     timer.current = null
-    if (index === 0) return onExit()
+    const target = step(index, -1, answers)
+    if (target < 0) return onExit()
     setDir(-1)
-    setIndex((i) => i - 1)
+    setIndex(target)
   }
 
   const shift = reduce ? 0 : 80
@@ -114,7 +124,7 @@ export function Quiz({ onComplete, onExit }: { onComplete: (a: Answers) => void;
             >
               {q.prompt}
             </h1>
-            <QuestionInput question={q} value={answers[q.id]} onAnswer={onAnswer} />
+            <QuestionInput question={q} value={answers[q.id]} answers={answers} onAnswer={onAnswer} />
           </motion.section>
         </AnimatePresence>
       </div>

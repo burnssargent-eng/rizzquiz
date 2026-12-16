@@ -1,6 +1,8 @@
 # RizzQuiz
 
-20 questions. One number. No lies. A static, mobile-first quiz that ends in an animated "Rizz Score" reveal (1–100).
+19 questions. One number. No lies. A static, mobile-first quiz for adults (18+) that ends in an animated "Rizz Score" reveal (1–100).
+
+The landing page asks "are you 18 or older?" before the quiz starts (the quiz includes a body-count question). The check lives in `src/screens/Landing.tsx`.
 
 No backend, no accounts, no tracking: answers live in React state and never leave the browser.
 
@@ -35,7 +37,7 @@ Each question has an `id` (unique, never shown), a `category`, a `prompt`, and a
 | `mc` | Tap one option (auto-advances) | Each option has a `value` from 0 (worst) to 1 (best) |
 | `tf` | True / False (auto-advances) | `trueValue` is the score for True; False gets `1 - trueValue` |
 | `likert` | 1–5 scale with `lowLabel` / `highLabel` (auto-advances) | 1 → 0, 5 → 1. Set `invert: true` if 1 is the good end |
-| `number` | Number box with `min` / `max` validation + Next | `score: (n) => 0..1` |
+| `number` | Number box with `min` / `max` validation + Next | `score: (n) => 0..1`, or omit it to make an input for a ratio (below) |
 | `slider` | Slider with `minLabel` / `maxLabel` + Next | `score: (n) => 0..1` |
 
 Two helpers cover most number/slider needs:
@@ -43,7 +45,23 @@ Two helpers cover most number/slider needs:
 - `logCurve(cap)`: 0 scores 0, `cap` or more scores 1, and early numbers count most. `logCurve(12)` on first dates means 3 dates ≈ 0.54, 12+ = 1. Outliers can't break the scale.
 - `peakCurve(ideal, spread)`: best at `ideal`, dropping to 0 at `ideal ± spread`. Used for "how much of the conversation is you talking" (ideal 45%).
 
-Questions appear in the order they're listed. Adding or removing one needs no other change. If the count stops being 20, update the "20 questions" line in `LANDING_SUBTITLES`.
+Extra options on any question:
+
+- `skipIf: (answers) => boolean`: skip it, e.g. "how many led to a second date?" after 0 first dates
+- `maxFrom: 'other-id'` (number): cap the answer at another answer (shots landed ≤ shots taken)
+- `tooHigh: (n) => string` (number): the message shown above `max`. Make it a joke ("400? Sure, buddy."); it blocks the answer and gets screenshotted
+
+### Ratios (`DERIVED_SCORES`)
+
+Some signals only mean something as a ratio: 3 for 4 is very different from 3 for 60. A derived score names two number questions (`inputs: [numerator, denominator]`) and a `score(a, b)` function. Its input questions have no `score` of their own, so volume isn't counted twice. Both current ratios use
+
+```
+hit rate × volume discount = ratio(a, b) × logCurve(cap)(b)
+```
+
+so a tiny sample can't max out (1 for 1 is not a perfect shooter). `ratio(a, b)` is `a / b` clamped to 0..1, and 0 when `b` is 0.
+
+Questions appear in the order they're listed. Adding or removing one needs no other change. If the count changes, update the "19 questions" line in `LANDING_SUBTITLES`.
 
 ### Red flags
 
@@ -57,7 +75,7 @@ Questions in the `redflags` category only count toward the penalty (they have no
 ### Weights and formula
 
 ```
-category score = average of that category's question values (0..1)
+category score = average of that category's question values and ratios (0..1)
 raw            = Σ WEIGHTS[category] × category score
 penalty        = RED_FLAG_MAX_PENALTY × min(1, flags / RED_FLAG_SATURATION)
 final          = round(1 + 99 × sCurve(raw − penalty)), clamped to 1..100
@@ -65,7 +83,7 @@ final          = round(1 + 99 × sCurve(raw − penalty)), clamped to 1..100
 
 | Setting | Default | What it does |
 |---|---|---|
-| `WEIGHTS` | Confidence .20, Conversation .20, Humor/Style/Track/Social .15 each | Should sum to 1 |
+| `WEIGHTS` | Inbound .25, Track .20, Confidence .15, Conversation/Humor/Style/Social .10 each | Should sum to 1 |
 | `RED_FLAG_MAX_PENALTY` | 0.25 | The most red flags can subtract from `raw` |
 | `RED_FLAG_SATURATION` | 3 | Flags needed for the full penalty (1 flag ≈ −0.083) |
 | `S_CURVE_STEEPNESS` | 6 | 0 = linear. Higher pushes scores away from the middle |

@@ -7,6 +7,7 @@ import type {
   Answers,
   CategoryId,
   CategoryResult,
+  DerivedScore,
   Question,
   QuizResult,
   ScoredCategoryId,
@@ -24,6 +25,9 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 export const logCurve = (cap: number) => (n: number) =>
   clamp01(Math.log1p(Math.max(0, n)) / Math.log1p(cap))
 
+/** a / b clamped to 0..1, and 0 when b is 0. */
+export const ratio = (a: number, b: number) => (b > 0 ? clamp01(a / b) : 0)
+
 /** Peaks at `ideal`, falls off linearly to 0 at `ideal ± spread`. */
 export const peakCurve = (ideal: number, spread: number) => (n: number) =>
   clamp01(1 - Math.abs(n - ideal) / spread)
@@ -37,17 +41,19 @@ export const CATEGORY_NAMES: Record<CategoryId, string> = {
   style: 'Style & Presentation',
   track: 'Track Record',
   social: 'Social Game',
+  inbound: 'Inbound Interest',
   redflags: 'Red Flags',
 }
 
 /** Should sum to 1. If a category has no answered questions, the rest are re-normalized. */
 export const WEIGHTS: Record<ScoredCategoryId, number> = {
-  confidence: 0.2,
-  conversation: 0.2,
-  humor: 0.15,
-  style: 0.15,
-  track: 0.15,
-  social: 0.15,
+  inbound: 0.25,
+  track: 0.2,
+  confidence: 0.15,
+  conversation: 0.1,
+  humor: 0.1,
+  style: 0.1,
+  social: 0.1,
 }
 
 /** Most the composite can lose to red flags. */
@@ -61,6 +67,7 @@ export const S_CURVE_STEEPNESS = 6
 // ─── Questions ────────────────────────────────────────────────────────────────
 
 export const QUESTIONS: Question[] = [
+  // ── Confidence
   {
     id: 'across-the-room',
     category: 'confidence',
@@ -74,19 +81,33 @@ export const QUESTIONS: Question[] = [
     ],
   },
   {
-    id: 'ten-minutes',
-    category: 'conversation',
-    type: 'tf',
-    prompt: 'I can hold a conversation with a stranger for 10+ minutes without it dying.',
-    trueValue: 1,
-  },
-  {
     id: 'approach-confidence',
     category: 'confidence',
     type: 'likert',
     prompt: 'How confident are you approaching someone new?',
     lowLabel: 'Frozen solid',
     highLabel: 'Built different',
+  },
+  // ── Track Record: shooting percentage (inputs for DERIVED_SCORES)
+  {
+    id: 'shots-taken',
+    category: 'track',
+    type: 'number',
+    prompt: 'How many times did you shoot your shot in the past year? (Asked someone out or asked for their number.)',
+    min: 0,
+    max: 200,
+    tooHigh: (n) => `${n} shots? Sure, buddy. Real number this time.`,
+  },
+  {
+    id: 'shots-landed',
+    category: 'track',
+    type: 'number',
+    prompt: 'And how many of those actually landed?',
+    min: 0,
+    max: 200,
+    maxFrom: 'shots-taken',
+    tooHigh: () => "You can't land more shots than you took. Nice try, though.",
+    skipIf: (a) => !a['shots-taken'],
   },
   {
     id: 'first-dates',
@@ -95,9 +116,98 @@ export const QUESTIONS: Question[] = [
     prompt: 'How many first dates have you been on in the past year?',
     min: 0,
     max: 100,
-    placeholder: '0',
-    score: logCurve(12),
+    tooHigh: (n) => `${n} first dates? Sure, buddy.`,
   },
+  {
+    id: 'second-dates',
+    category: 'track',
+    type: 'number',
+    prompt: 'How many of those turned into a second date?',
+    min: 0,
+    max: 100,
+    maxFrom: 'first-dates',
+    tooHigh: () => "More second dates than first dates? That's not how dates work.",
+    skipIf: (a) => !a['first-dates'],
+  },
+  // ── Track Record
+  {
+    id: 'numbers-in-person',
+    category: 'track',
+    type: 'number',
+    prompt: "How many numbers have you gotten in person (not on the apps) in the past year?",
+    min: 0,
+    max: 100,
+    tooHigh: (n) => `${n} numbers in person? Are you running for office?`,
+    score: logCurve(8),
+  },
+  {
+    id: 'last-date',
+    category: 'track',
+    type: 'mc',
+    prompt: 'When was your last date?',
+    options: [
+      { label: 'This week', value: 1 },
+      { label: 'This month', value: 0.7 },
+      { label: 'This year', value: 0.35 },
+      { label: 'Define "date"', value: 0 },
+    ],
+  },
+  {
+    id: 'friendzoned',
+    category: 'track',
+    type: 'slider',
+    prompt: 'How many times have you been friendzoned?',
+    min: 0,
+    max: 10,
+    step: 1,
+    minLabel: 'Never',
+    maxLabel: 'I live there now',
+    format: (v) => (v === 10 ? '10+' : String(v)),
+    score: (n) => clamp01(1 - n / 6),
+  },
+  {
+    id: 'body-count',
+    category: 'track',
+    type: 'number',
+    prompt: "What's your body count? Be honest. We'll know.",
+    min: 0,
+    max: 100,
+    tooHigh: (n) => `Body count: ${n}? Sure, buddy.`,
+    // Diminishing returns, capped at 15: rewards some experience, not the number itself.
+    score: logCurve(15),
+  },
+  // ── Inbound Interest
+  {
+    id: 'asked-out-first',
+    category: 'inbound',
+    type: 'number',
+    prompt: 'How many times has someone asked YOU out first?',
+    min: 0,
+    max: 50,
+    tooHigh: (n) => `${n}? Sure, buddy. Even the main character doesn't get that.`,
+    score: logCurve(5),
+  },
+  {
+    id: 'slid-into-dms',
+    category: 'inbound',
+    type: 'number',
+    prompt: 'How many times did someone slide into your DMs first in the past year?',
+    min: 0,
+    max: 100,
+    tooHigh: (n) => `${n} DMs? Those are bots, king.`,
+    score: logCurve(8),
+  },
+  {
+    id: 'wyd-texts',
+    category: 'inbound',
+    type: 'number',
+    prompt: "How many unread 'wyd' texts are sitting in your phone right now?",
+    min: 0,
+    max: 99,
+    tooHigh: (n) => `${n} unread? Either you're him or your phone is broken.`,
+    score: logCurve(5),
+  },
+  // ── Conversation, Humor, Style, Social
   {
     id: 'app-opener',
     category: 'conversation',
@@ -126,16 +236,6 @@ export const QUESTIONS: Question[] = [
     highLabel: 'Strangers ask for fit checks',
   },
   {
-    id: 'wyd-texts',
-    category: 'track',
-    type: 'number',
-    prompt: "How many unread 'wyd' texts are sitting in your phone right now?",
-    min: 0,
-    max: 99,
-    placeholder: '0',
-    score: logCurve(5),
-  },
-  {
     id: 'left-on-read',
     category: 'social',
     type: 'mc',
@@ -147,91 +247,7 @@ export const QUESTIONS: Question[] = [
       { label: 'Write a paragraph', value: 0, redFlag: true },
     ],
   },
-  {
-    id: 'small-details',
-    category: 'conversation',
-    type: 'tf',
-    prompt: 'I remember small details people tell me and bring them up later.',
-    trueValue: 1,
-  },
-  {
-    id: 'advice-hotline',
-    category: 'social',
-    type: 'likert',
-    prompt: 'How often do your friends ask YOU for dating advice?',
-    lowLabel: 'Never. Ever.',
-    highLabel: "I'm basically a hotline",
-  },
-  {
-    id: 'jokes-land',
-    category: 'humor',
-    type: 'likert',
-    prompt: 'How often do your jokes land in the group chat?',
-    lowLabel: 'Crickets',
-    highLabel: 'Pinned message',
-  },
-  {
-    id: 'talk-ratio',
-    category: 'conversation',
-    type: 'slider',
-    prompt: "In a typical conversation, how much of the time are you the one talking?",
-    min: 0,
-    max: 100,
-    step: 5,
-    minLabel: 'Silent observer',
-    maxLabel: 'One-man podcast',
-    format: (v) => `${v}%`,
-    score: peakCurve(45, 55),
-  },
-  {
-    id: 'roasted',
-    category: 'humor',
-    type: 'mc',
-    prompt: 'Someone roasts you in front of the group. You...',
-    options: [
-      { label: 'Roast back, with a smile', value: 1 },
-      { label: 'Laugh it off', value: 0.75 },
-      { label: 'Go quiet for the rest of the night', value: 0.2 },
-      { label: 'Get visibly heated', value: 0 },
-    ],
-  },
-  {
-    id: 'cologne',
-    category: 'style',
-    type: 'mc',
-    prompt: 'Your cologne situation:',
-    options: [
-      { label: 'Signature scent, people notice', value: 1 },
-      { label: 'One bottle I bought in 2019', value: 0.5 },
-      { label: 'Body spray, generously applied', value: 0.15 },
-      { label: "What's cologne?", value: 0 },
-    ],
-  },
-  {
-    id: 'asked-out',
-    category: 'track',
-    type: 'mc',
-    prompt: 'The last time you asked someone out, they...',
-    options: [
-      { label: 'Said yes', value: 1 },
-      { label: 'Said "maybe, let me check"', value: 0.55 },
-      { label: 'Said "haha you\'re sweet"', value: 0.25 },
-      { label: "I've never asked anyone out", value: 0 },
-    ],
-  },
-  {
-    id: 'party-location',
-    category: 'social',
-    type: 'mc',
-    prompt: "You're at a party. Where are you?",
-    options: [
-      { label: 'Introducing people to each other', value: 1 },
-      { label: 'Holding down a solid group', value: 0.7 },
-      { label: 'In the kitchen, talking to the dog', value: 0.3 },
-      { label: 'Still at home deciding whether to go', value: 0 },
-    ],
-  },
-  // Red Flags: these only count toward the penalty, not a category score.
+  // ── Red Flags: these only count toward the penalty, not a category score.
   {
     id: 'compliment',
     category: 'redflags',
@@ -245,20 +261,32 @@ export const QUESTIONS: Question[] = [
     ],
   },
   {
-    id: 'love-bomb',
-    category: 'redflags',
-    type: 'tf',
-    prompt: "By the third date, I've usually already planned a trip for the two of us.",
-    trueValue: 0,
-    redFlagWhen: true,
-  },
-  {
     id: 'nice-guy',
     category: 'redflags',
     type: 'tf',
     prompt: "If I'm nice to someone, they kind of owe me a chance.",
     trueValue: 0,
     redFlagWhen: true,
+  },
+]
+
+/**
+ * Scores built from two answers. The raw inputs above have no `score` of their
+ * own, so 3-for-4 beats 3-for-60 and volume alone isn't rewarded.
+ */
+export const DERIVED_SCORES: DerivedScore[] = [
+  {
+    id: 'shooting-percentage',
+    category: 'track',
+    inputs: ['shots-landed', 'shots-taken'],
+    // Hit rate, discounted when the sample is tiny (1 for 1 isn't a 100% shooter).
+    score: (landed, taken) => ratio(landed, taken) * logCurve(10)(taken),
+  },
+  {
+    id: 'second-date-rate',
+    category: 'track',
+    inputs: ['second-dates', 'first-dates'],
+    score: (seconds, firsts) => ratio(seconds, firsts) * logCurve(6)(firsts),
   },
 ]
 
@@ -336,6 +364,10 @@ export const CATEGORY_LINES: Record<ScoredCategoryId, { strong: string; weak: st
     strong: "You're the reason the group chat makes plans.",
     weak: "You're on the guest list as a plus-one's plus-one.",
   },
+  inbound: {
+    strong: 'They come to you. Must be nice.',
+    weak: 'Your inbox is a quiet place. Peaceful, even.',
+  },
 }
 
 /** Sub-score thresholds for when the per-category lines don't fit. */
@@ -374,6 +406,7 @@ export function scoreAnswer(q: Question, a: Answer): ScoredAnswer {
     }
     case 'number':
     case 'slider':
+      if (!q.score) return { value: null, redFlag }
       value = q.score(Number(a))
       break
   }
@@ -387,7 +420,11 @@ export function sCurve(x: number, k = S_CURVE_STEEPNESS): number {
   return clamp01((f(x) - f(0)) / (f(1) - f(0)))
 }
 
-export function computeResult(answers: Answers, questions: Question[] = QUESTIONS): QuizResult {
+export function computeResult(
+  answers: Answers,
+  questions: Question[] = QUESTIONS,
+  derived: DerivedScore[] = DERIVED_SCORES,
+): QuizResult {
   const buckets = new Map<ScoredCategoryId, number[]>()
   let redFlags = 0
 
@@ -400,6 +437,15 @@ export function computeResult(answers: Answers, questions: Question[] = QUESTION
       list.push(value)
       buckets.set(q.category, list)
     }
+  }
+
+  for (const d of derived) {
+    const [num, den] = d.inputs
+    // Only count it once the denominator question was actually answered.
+    if (!(den in answers)) continue
+    const list = buckets.get(d.category) ?? []
+    list.push(clamp01(d.score(Number(answers[num] ?? 0), Number(answers[den]))))
+    buckets.set(d.category, list)
   }
 
   const categories: CategoryResult[] = (Object.keys(WEIGHTS) as ScoredCategoryId[])
@@ -436,7 +482,7 @@ export const LANDING_SUBTITLES = [
   'See how your skills with the ladies stack up',
   'Are you him? Let’s find out.',
   'Your rizz, quantified.',
-  '20 questions. One number. No lies.',
+  '19 questions. One number. No lies.',
 ]
 
 export const CALCULATING_LINES = [
