@@ -3,7 +3,7 @@ import { toPng } from 'html-to-image'
 /** Public URL shown on the card and copied by "Copy Link". Override with VITE_SITE_URL at build time. */
 export const SITE_URL: string =
   (import.meta.env.VITE_SITE_URL as string | undefined) ??
-  (typeof window !== 'undefined' ? window.location.origin : 'https://rizzquiz.app')
+  (typeof window !== 'undefined' ? window.location.origin + import.meta.env.BASE_URL : 'https://rizzquiz.app')
 
 export const prettyUrl = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '')
 
