@@ -108,7 +108,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </AnimatePresence>
         </div>
 
-        <p className="mt-2 text-sm text-white/50">Takes about 2 minutes. Nothing leaves your phone.</p>
+        <p className="mt-2 text-sm text-white/50">Takes about 2 minutes. Your answers never leave your phone.</p>
       </div>
 
       <footer className="text-center text-xs text-white/45">
