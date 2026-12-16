@@ -4,7 +4,7 @@
 
 The landing page asks "are you 18 or older?" before the quiz starts (the quiz includes a body-count question). The check lives in `src/screens/Landing.tsx`.
 
-No backend, no accounts, no tracking: answers live in React state and never leave the browser.
+No backend and no accounts: answers live in React state and never leave the browser. Optional cookieless visit counting (below) records page visits only, never answers.
 
 ## Commands
 
@@ -19,6 +19,22 @@ npm run preview  # serve the built dist/ locally
 ## Deploying
 
 **GitHub Pages (current setup):** every push to `main` runs `.github/workflows/deploy.yml`, which tests, builds and publishes to `https://<user>.github.io/<repo>/`. The workflow sets `BASE_PATH=/<repo>/` so asset links work under that folder. Progress shows in the repo's **Actions** tab.
+
+**Link previews:** `public/og-image.png` (1200×630) is what iMessage, X, Discord etc. show when the link is shared. The meta tags in `index.html` use `__SITE_URL__`, filled in at build time from `VITE_SITE_URL` (the workflow sets it). To change the image, edit `design/og-image.html`, then re-render it:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+  --window-size=1200,630 --virtual-time-budget=3000 \
+  --screenshot="$PWD/public/og-image.png" "file://$PWD/design/og-image.html"
+```
+
+**Visitor counter (Cloudflare Web Analytics):** free, no cookies, no consent banner needed. It's off until a token is set:
+
+1. Create a free Cloudflare account, go to **Analytics & Logs → Web Analytics → Add a site**, enter the site's hostname, and copy the `token` value from the snippet it shows.
+2. Save it as a repo variable: `gh variable set CF_ANALYTICS_TOKEN --body "<token>"` (or GitHub → Settings → Secrets and variables → Actions → Variables).
+3. Push to `main` (or re-run the deploy). Visits appear in the Cloudflare dashboard.
+
+It counts page loads, not quiz completions: the whole quiz is one page.
 
 **Vercel / Netlify:** point either at the repo with build command `npm run build` and output folder `dist`. Leave `BASE_PATH` unset (the site is served from `/`).
 
