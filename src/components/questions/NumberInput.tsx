@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { NumberQuestion } from '../../quiz/types'
 import { NextButton, type QuestionProps } from './shared'
 
-export function NumberInput({ question, value, onAnswer }: QuestionProps<NumberQuestion>) {
+export function NumberInput({ question, value, answers, onAnswer }: QuestionProps<NumberQuestion>) {
   const [text, setText] = useState(value === undefined ? '' : String(value))
   const [touched, setTouched] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -11,6 +11,9 @@ export function NumberInput({ question, value, onAnswer }: QuestionProps<NumberQ
     // Desktop only: on phones, auto-focus pops the keyboard over the question mid-transition.
     if (window.matchMedia?.('(pointer: fine)').matches) input.current?.focus({ preventScroll: true })
   }, [])
+
+  const linkedMax = question.maxFrom !== undefined ? Number(answers[question.maxFrom]) : NaN
+  const max = Number.isFinite(linkedMax) ? Math.min(question.max, linkedMax) : question.max
 
   const trimmed = text.trim()
   const n = Number(trimmed)
@@ -21,8 +24,8 @@ export function NumberInput({ question, value, onAnswer }: QuestionProps<NumberQ
         ? 'Whole numbers only.'
         : n < question.min
           ? `At least ${question.min}.`
-          : n > question.max
-            ? `Max is ${question.max}. Be honest.`
+          : n > max
+            ? (question.tooHigh?.(n) ?? `Max is ${max}. Be honest.`)
             : null
 
   const submit = () => {
@@ -39,7 +42,7 @@ export function NumberInput({ question, value, onAnswer }: QuestionProps<NumberQ
       noValidate
     >
       <label htmlFor={`q-${question.id}`} className="sr-only">
-        Your answer, from {question.min} to {question.max}
+        Your answer, from {question.min} to {max}
       </label>
       <div className="flex items-center gap-3">
         <input
@@ -62,7 +65,7 @@ export function NumberInput({ question, value, onAnswer }: QuestionProps<NumberQ
         {question.unit && <span className="text-xl text-white/70">{question.unit}</span>}
       </div>
       <p id={`q-${question.id}-hint`} className={`mt-3 min-h-6 text-sm ${touched && error ? 'text-red-300' : 'text-white/55'}`} role={touched && error ? 'alert' : undefined}>
-        {touched && error ? error : `${question.min}–${question.max}`}
+        {touched && error ? error : `${question.min}–${max}`}
       </p>
       <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       <NextButton onClick={submit} disabled={trimmed === ''} />

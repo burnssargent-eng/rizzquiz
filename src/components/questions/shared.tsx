@@ -1,10 +1,12 @@
 import { motion } from 'framer-motion'
 import type { ReactNode } from 'react'
-import type { Answer } from '../../quiz/types'
+import type { Answer, Answers } from '../../quiz/types'
 
 export interface QuestionProps<Q> {
   question: Q
   value: Answer | undefined
+  /** All answers so far (for questions that depend on earlier ones). */
+  answers: Answers
   /** `advance` = move to the next question (after a short delay for taps). */
   onAnswer: (a: Answer, advance: 'auto' | 'now') => void
 }

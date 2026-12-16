@@ -5,6 +5,7 @@ import { LANDING_SUBTITLES } from '../quiz/config'
 export function Landing({ onStart }: { onStart: () => void }) {
   const [i, setI] = useState(0)
   const reduce = useReducedMotion()
+  const [gate, setGate] = useState<'start' | 'ask' | 'under'>('start')
 
   useEffect(() => {
     const t = setInterval(() => setI((n) => (n + 1) % LANDING_SUBTITLES.length), 3200)
@@ -41,20 +42,73 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </AnimatePresence>
         </div>
 
-        <motion.button
-          type="button"
-          onClick={onStart}
-          initial={reduce ? false : { opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.25, type: 'spring', stiffness: 260, damping: 16 }}
-          whileHover={reduce ? undefined : { scale: 1.05, rotate: -1 }}
-          whileTap={{ scale: 0.94 }}
-          className="glow mt-10 w-full max-w-sm cursor-pointer rounded-full bg-gradient-to-r from-hot to-volt px-8 py-6 font-display text-2xl font-bold text-white sm:text-3xl"
-        >
-          Take the RizzQuiz <span aria-hidden>💘</span>
-        </motion.button>
+        <div className="mt-10 flex min-h-[10rem] w-full max-w-sm flex-col items-center justify-start">
+          <AnimatePresence mode="wait" initial={false}>
+            {gate === 'start' && (
+              <motion.button
+                key="start"
+                type="button"
+                onClick={() => setGate('ask')}
+                initial={reduce ? false : { opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ delay: 0.25, type: 'spring', stiffness: 260, damping: 16 }}
+                whileHover={reduce ? undefined : { scale: 1.05, rotate: -1 }}
+                whileTap={{ scale: 0.94 }}
+                className="glow w-full cursor-pointer rounded-full bg-gradient-to-r from-hot to-volt px-8 py-6 font-display text-2xl font-bold text-white sm:text-3xl"
+              >
+                Take the RizzQuiz <span aria-hidden>💘</span>
+              </motion.button>
+            )}
+            {gate === 'ask' && (
+              <motion.div
+                key="ask"
+                role="group"
+                aria-labelledby="age-q"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                className="w-full"
+              >
+                <p id="age-q" className="font-display text-2xl font-bold">
+                  Quick check: are you 18 or older?
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <motion.button
+                    type="button"
+                    autoFocus
+                    whileTap={{ scale: 0.95 }}
+                    onClick={onStart}
+                    className="cursor-pointer rounded-full bg-gradient-to-r from-hot to-volt px-4 py-4 font-display text-xl font-bold"
+                  >
+                    Yes, I'm 18+
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => setGate('under')}
+                    className="cursor-pointer rounded-full border border-white/20 bg-white/5 px-4 py-4 font-display text-xl font-bold"
+                  >
+                    No
+                  </motion.button>
+                </div>
+              </motion.div>
+            )}
+            {gate === 'under' && (
+              <motion.p
+                key="under"
+                role="status"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="text-lg text-white/80"
+              >
+                This one's for 18+ only. Your rizz will still be here when you're older. <span aria-hidden>✌️</span>
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
 
-        <p className="mt-4 text-sm text-white/50">Takes about 2 minutes. Nothing leaves your phone.</p>
+        <p className="mt-2 text-sm text-white/50">Takes about 2 minutes. Nothing leaves your phone.</p>
       </div>
 
       <footer className="text-center text-xs text-white/45">

@@ -5,6 +5,7 @@ export type CategoryId =
   | 'style'
   | 'track'
   | 'social'
+  | 'inbound'
   | 'redflags'
 
 /** Categories that carry a weight in the composite (Red Flags is a penalty instead). */
@@ -14,6 +15,8 @@ interface BaseQuestion {
   id: string
   category: CategoryId
   prompt: string
+  /** Skip this question when it returns true (e.g. "how many led to a 2nd date" after 0 first dates). */
+  skipIf?: (answers: Answers) => boolean
 }
 
 export interface MCOption {
@@ -51,7 +54,15 @@ export interface NumberQuestion extends BaseQuestion {
   max: number
   unit?: string
   placeholder?: string
-  score: (n: number) => number
+  /** Upper limit is another question's answer (e.g. shots landed ≤ shots taken). */
+  maxFrom?: string
+  /** Message when the answer is above `max`. Make it a joke: people screenshot these. */
+  tooHigh?: (n: number) => string
+  /**
+   * 0..1 for this answer alone. Omit for input-only questions that feed a
+   * ratio in DERIVED_SCORES instead (so raw volume isn't rewarded twice).
+   */
+  score?: (n: number) => number
 }
 
 export interface SliderQuestion extends BaseQuestion {
@@ -64,6 +75,16 @@ export interface SliderQuestion extends BaseQuestion {
   /** Formats the live value under the slider, e.g. (v) => `${v}%`. */
   format?: (v: number) => string
   score: (n: number) => number
+}
+
+/** A score computed from two number answers, e.g. hit rate = landed / taken. */
+export interface DerivedScore {
+  id: string
+  category: ScoredCategoryId
+  /** [numerator question id, denominator question id] */
+  inputs: [string, string]
+  /** Missing answers (skipped questions) arrive as 0. Return 0..1. */
+  score: (numerator: number, denominator: number) => number
 }
 
 export type Question = MCQuestion | TFQuestion | LikertQuestion | NumberQuestion | SliderQuestion
