@@ -14,7 +14,11 @@ npm run build    # type-check + production build into dist/
 npm run preview  # serve the built dist/ locally
 ```
 
-Deploy: point Vercel or Netlify at the repo. Build command `npm run build`, output folder `dist`. Nothing else to configure.
+## Deploying
+
+**GitHub Pages (current setup):** every push to `main` runs `.github/workflows/deploy.yml`, which tests, builds and publishes to `https://<user>.github.io/<repo>/`. The workflow sets `BASE_PATH=/<repo>/` so asset links work under that folder. Progress shows in the repo's **Actions** tab.
+
+**Vercel / Netlify:** point either at the repo with build command `npm run build` and output folder `dist`. Leave `BASE_PATH` unset (the site is served from `/`).
 
 Optional: set `VITE_SITE_URL` (e.g. `https://rizzquiz.app`) at build time to control the URL printed on the share card and copied by "Copy link". Without it, the site's own address is used.
 
