@@ -221,6 +221,13 @@ export const QUESTIONS: Question[] = [
     ],
   },
   {
+    id: 'ten-minutes',
+    category: 'conversation',
+    type: 'tf',
+    prompt: 'I can hold a conversation with a stranger for 10+ minutes without it dying.',
+    trueValue: 1,
+  },
+  {
     id: 'told-funny',
     category: 'humor',
     type: 'tf',
@@ -482,7 +489,7 @@ export const LANDING_SUBTITLES = [
   'See how your skills with the ladies stack up',
   'Are you him? Let’s find out.',
   'Your rizz, quantified.',
-  '19 questions. One number. No lies.',
+  '20 questions. One number. No lies.',
 ]
 
 export const CALCULATING_LINES = [

@@ -1,6 +1,6 @@
 # RizzQuiz
 
-19 questions. One number. No lies. A static, mobile-first quiz for adults (18+) that ends in an animated "Rizz Score" reveal (1–100).
+20 questions. One number. No lies. A static, mobile-first quiz for adults (18+) that ends in an animated "Rizz Score" reveal (1–100).
 
 The landing page asks "are you 18 or older?" before the quiz starts (the quiz includes a body-count question). The check lives in `src/screens/Landing.tsx`.
 
@@ -61,7 +61,7 @@ hit rate × volume discount = ratio(a, b) × logCurve(cap)(b)
 
 so a tiny sample can't max out (1 for 1 is not a perfect shooter). `ratio(a, b)` is `a / b` clamped to 0..1, and 0 when `b` is 0.
 
-Questions appear in the order they're listed. Adding or removing one needs no other change. If the count changes, update the "19 questions" line in `LANDING_SUBTITLES`.
+Questions appear in the order they're listed. Adding or removing one needs no other change. If the count changes, update the "20 questions" line in `LANDING_SUBTITLES`.
 
 ### Red flags
 
